@@ -16,8 +16,8 @@ from .post_processing_internal_functions import (
     calculate_absolute_backward_coefficient_errors,
     calculate_absolute_central_coefficient_errors,
     calculate_direct_perturbation_variance_error,
-    calculate_mean_error,
-    calculate_random_sampling_variance_error,
+    calculate_random_sampling_variance_mc_error,
+    calculate_random_sampling_uncertainty_finite_sampling_error,
     calculate_uncertainty_error,
 )
 
@@ -589,6 +589,7 @@ def calculate_direct_perturbation_uncertainty(
 def calculate_random_sampling_uncertainty(
         perturbed_outputs,
         error_propagation_flag = False,
+        error_propagation_type = None,
         perturbed_output_errors = None,
         ):
     """
@@ -606,6 +607,11 @@ def calculate_random_sampling_uncertainty(
         Flag to determine if first-order error propagation to obtain the uncertainty 
         of the calculated random sampling uncertainty. 
         Default is False.
+
+    error_propagation_type : str, optional
+        Type of error to be propagated to the random sampling uncertainty.
+        Current options are Monte Carlo "MC" and finite sampling "Finite Sampling".
+        Default is None
 
     perturbed_output_errors : list or ndarray
         Set of errors associated with the outputs within the perturbed_outputs
@@ -638,12 +644,6 @@ def calculate_random_sampling_uncertainty(
 
     # Calculate the mean of the perturbed outputs
     mean_output = np.mean(perturbed_outputs)
-
-    # Calcuate the error of the mean of the perturbed outputs
-    if (error_propagation_flag) and (perturbed_output_errors is not None):
-        mean_output_error = calculate_mean_error(
-            perturbed_output_errors = perturbed_output_errors
-            )
     
     # Find the squared distances between the individual perturbed outputs and the mean perturbed output
     squared_distances = (perturbed_outputs - mean_output) ** 2
@@ -653,17 +653,27 @@ def calculate_random_sampling_uncertainty(
 
     # Calcuate the error of the random sampling variance and uncertainty
     if error_propagation_flag:
-        variance_error = calculate_random_sampling_variance_error(
-            perturbed_outputs=perturbed_outputs,
-            mean_output=mean_output,
-            perturbed_output_errors=perturbed_output_errors,
-            mean_output_error=mean_output_error
+
+        if error_propagation_type == 'MC':
+
+            variance_error = calculate_random_sampling_variance_mc_error(
+                perturbed_outputs=perturbed_outputs,
+                mean_output=mean_output,
+                perturbed_output_errors=perturbed_output_errors
             )
-        
-        uncertainty_error = calculate_uncertainty_error(
-            propagated_uncertainty=propagated_uncertainty,
-            variance_error=variance_error
-        )
+
+            uncertainty_error = calculate_uncertainty_error(
+                propagated_uncertainty=propagated_uncertainty,
+                variance_error=variance_error
+            )
+
+        elif error_propagation_type == 'Finite Sampling':
+
+            uncertainty_error = calculate_random_sampling_uncertainty_finite_sampling_error(
+                propagated_uncertainty=propagated_uncertainty,
+                perturbed_outputs=perturbed_outputs
+            )
+            
     if error_propagation_flag:
         # Print the random sampling uncertainty and its associated error
         print('The random sampling uncertainty is: ' + str(propagated_uncertainty) + ' ± ' 

@@ -834,44 +834,14 @@ def calculate_direct_perturbation_variance_error(
 
     return variance_error
 
-def calculate_mean_error(perturbed_output_errors):
-    """
-    Calculates the error of the mean perturbed output using first-order error
-    propagation.
-
-    Parameters
-    ----------
-    perturbed_output_errors : ndarray
-        Set of errors associated with the outputs within the perturbed_outputs
-        input. 
-
-    Returns
-    ----------
-    mean_output_error : float
-        Calculated error of the mean of the outputs given in 
-        perturbed_outputs.
-    """
-
-    # Find the number of perturbed outputs
-    n = len(perturbed_output_errors)
-
-    # Calculate the variances of the perturbed outputs
-    perturbed_output_variances = perturbed_output_errors**2
-
-    # Calculate the error of the mean output
-    mean_output_error = (1/n) * np.sqrt(np.sum(perturbed_output_variances))
-
-    return mean_output_error
-
-def calculate_random_sampling_variance_error(
+def calculate_random_sampling_variance_mc_error(
         perturbed_outputs,
         mean_output,
         perturbed_output_errors,
-        mean_output_error
         ):
     """
-    Calculates the error of the variance from the random sampling uncertainty
-    propagation procedure.
+    Calculates the Monte Carlo error of the variance from the 
+    random sampling uncertainty propagation procedure.
 
     Parameters
     ----------
@@ -887,27 +857,50 @@ def calculate_random_sampling_variance_error(
         Set of errors associated with the outputs within the perturbed_outputs
         input.
 
-    mean_output_error : float
-        Error of the mean of the perturbed outputs.
-
     Returns
     ----------
     variance_error : float
         Error of the variance calculated from the random sampling methodology.
     """
 
-    # Calculate an array of new variable tau and their associated errors
+    sum_term = 0
 
-    taus = (perturbed_outputs - mean_output)**2
+    for jj in range(0, len(perturbed_outputs)):
 
-    tau_errors = np.sqrt((2 * np.sqrt(taus))**2 * perturbed_output_errors**2 + 
-                         (2 * -1  * np.sqrt(taus))**2 * mean_output_error**2)
-    
-    # Calculate the error of the random sampling variance
+        sum_term += (perturbed_outputs[jj] - mean_output)**2 * perturbed_output_errors[jj]**2
 
-    variance_error = 1/(len(perturbed_outputs)-1) * np.sqrt(np.sum(tau_errors**2))
+    variance_error = 2 * (len(perturbed_outputs) - 1) * np.sqrt(sum_term)
 
     return variance_error
+
+
+def calculate_random_sampling_uncertainty_finite_sampling_error(
+        propagated_uncertainty,
+        perturbed_outputs,
+):
+
+    """
+    Calculates the finite sampling error of the uncertainty 
+    from the random sampling uncertainty propagation procedure.
+
+    Parameters
+    ----------
+    perturbed_outputs : ndarray
+        Set of output parameters calculated using inputs perturbed using 
+        randomly sampled perturbation coefficients.
+
+    propagated_uncertainty: float
+        Propagated uncertainty calculated using the random sampling methodology.
+
+    Returns
+    ----------
+    uncertainty_error : float
+        Error of the uncertainty calculated from the random sampling methodology.
+    """
+
+    uncertainty_error = propagated_uncertainty / np.sqrt(2 * (len(perturbed_outputs - 1)))
+
+    return uncertainty_error 
 
 def calculate_uncertainty_error(
         propagated_uncertainty,
