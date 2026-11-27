@@ -676,7 +676,7 @@ def calculate_direct_perturbation_variance_error(
 
                 eta_k = positive_perturbed_inputs[kk] - original_inputs[kk]
 
-                variance_error += xi_k**2 * coefficient_errors**2
+                variance_error += xi_k**2 * coefficient_errors[kk]**2
 
                 for ii in range(0, len(sensitivity_coefficients)):
 
@@ -707,7 +707,7 @@ def calculate_direct_perturbation_variance_error(
 
                 eta_k = positive_perturbed_inputs[kk] - original_inputs[kk]
 
-                variance_error += xi_k**2 * coefficient_errors**2
+                variance_error += xi_k**2 * coefficient_errors[kk]**2
 
                 for ii in range(0, len(sensitivity_coefficients)):
 
@@ -736,7 +736,7 @@ def calculate_direct_perturbation_variance_error(
 
                 eta_k = original_inputs[kk] - negative_perturbed_inputs[kk]
 
-                variance_error += xi_k**2 * coefficient_errors**2
+                variance_error += xi_k**2 * coefficient_errors[kk]**2
 
                 for ii in range(0, len(sensitivity_coefficients)):
 
@@ -767,7 +767,7 @@ def calculate_direct_perturbation_variance_error(
 
                 eta_k = original_inputs[kk] - negative_perturbed_inputs[kk]
 
-                variance_error += xi_k**2 * coefficient_errors**2
+                variance_error += xi_k**2 * coefficient_errors[kk]**2
 
                 for ii in range(0, len(sensitivity_coefficients)):
 
@@ -796,7 +796,7 @@ def calculate_direct_perturbation_variance_error(
 
                 eta_k = positive_perturbed_inputs[kk] - negative_perturbed_inputs[kk]
 
-                variance_error += xi_k**2 * coefficient_errors**2
+                variance_error += xi_k**2 * coefficient_errors[kk]**2
 
                 for ii in range(0, len(sensitivity_coefficients)):
 
@@ -828,9 +828,9 @@ def calculate_direct_perturbation_variance_error(
 
                 eta_k = positive_perturbed_inputs[kk] - negative_perturbed_inputs[kk]
 
-                variance_error += xi_k**2 * coefficient_errors**2
+                variance_error += xi_k**2 * coefficient_errors[kk]**2
 
-        variance_error = np.sqrt(variance_error)
+    variance_error = np.sqrt(variance_error)
 
     return variance_error
 
@@ -869,7 +869,7 @@ def calculate_random_sampling_variance_mc_error(
 
         sum_term += (perturbed_outputs[jj] - mean_output)**2 * perturbed_output_errors[jj]**2
 
-    variance_error = 2 * (len(perturbed_outputs) - 1) * np.sqrt(sum_term)
+    variance_error = 2 / (len(perturbed_outputs) - 1) * np.sqrt(sum_term)
 
     return variance_error
 
@@ -898,7 +898,7 @@ def calculate_random_sampling_uncertainty_finite_sampling_error(
         Error of the uncertainty calculated from the random sampling methodology.
     """
 
-    uncertainty_error = propagated_uncertainty / np.sqrt(2 * (len(perturbed_outputs - 1)))
+    uncertainty_error = propagated_uncertainty / np.sqrt(2 * (len(perturbed_outputs) - 1))
 
     return uncertainty_error 
 

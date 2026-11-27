@@ -515,7 +515,7 @@ def calculate_direct_perturbation_uncertainty(
         if error_propagation_flag:
 
             if relative_flag:
-                coefficient_errors - calculate_relative_central_coefficient_errors(
+                coefficient_errors = calculate_relative_central_coefficient_errors(
                     original_inputs=original_inputs,
                     positive_perturbed_inputs=positive_perturbed_inputs,
                     negative_perturbed_inputs=negative_perturbed_inputs,
