@@ -1,219 +1,294 @@
 import numpy as np
 import pytest
-from unittest.mock import patch, MagicMock
+from unittest.mock import patch
 
-from src.WINDIGO.post_processing_main_functions import (
+from WINDIGO.post_processing_main_functions import (
     calculate_direct_perturbation_uncertainty,
 )
 
 
-# ---------------------------------------------------------------------------
-# Forward method
-# ---------------------------------------------------------------------------
+def test_raises_for_nonsquare_covariance_matrix():
+    """
+    Verify an exception is raised when the covariance matrix
+    is not square.
+    """
 
-@patch("src.WINDIGO.post_processing_main_functions.calculate_uncertainty_error")
-@patch("src.WINDIGO.post_processing_main_functions.calculate_direct_perturbation_variance_error")
-@patch("src.WINDIGO.post_processing_main_functions.calculate_absolute_forward_coefficient_errors")
-@patch("src.WINDIGO.post_processing_main_functions.calculate_forward_coefficients")
-@patch("src.WINDIGO.post_processing_main_functions.check_input_types")
-def test_direct_uncertainty_forward(
-    mock_check,
-    mock_forward,
-    mock_abs_err,
-    mock_var_err,
-    mock_uncert_err,
+    covariance_matrix = np.array(
+        [
+            [1.0, 2.0],
+            [3.0, 4.0],
+            [5.0, 6.0],
+        ]
+    )
+
+    with pytest.raises(
+        Exception,
+        match="Invalid covariance matrix shape",
+    ):
+        calculate_direct_perturbation_uncertainty(
+            sens_calculation_method="Forward",
+            covariance_matrix=covariance_matrix,
+            original_inputs=np.array([1.0, 2.0]),
+        )
+
+
+def test_raises_for_covariance_input_size_mismatch():
+    """
+    Verify an exception is raised when the covariance matrix
+    dimensions do not match the number of unperturbed inputs.
+    """
+
+    with pytest.raises(
+        Exception,
+        match="Invalid data shapes",
+    ):
+        calculate_direct_perturbation_uncertainty(
+            sens_calculation_method="Forward",
+            covariance_matrix=np.eye(3),
+            original_inputs=np.array([1.0, 2.0]),
+        )
+
+
+def test_raises_for_invalid_sensitivity_method():
+    """
+    Verify an exception is raised for an unsupported
+    sensitivity coefficient method.
+    """
+
+    with pytest.raises(
+        Exception,
+        match="Invalid sensitivity coefficient calculation method",
+    ):
+        calculate_direct_perturbation_uncertainty(
+            sens_calculation_method="Invalid",
+            covariance_matrix=np.eye(2),
+            original_inputs=np.array([1.0, 2.0]),
+        )
+
+
+@patch(
+    "WINDIGO.post_processing_main_functions."
+    "calculate_forward_coefficients"
+)
+def test_forward_uncertainty_calculation(
+    mock_forward_coefficients,
 ):
-    """Forward method: dispatch, shape checks, and return values."""
+    """
+    Verify the propagated uncertainty is calculated correctly from the
+    sensitivity coefficients and covariance matrix.
+    """
 
-    # Mock input conversion
-    mock_check.return_value = [
-        np.array([11.0, 22.0]),   # positive outputs
-        np.array([]),             # negative outputs
-        np.array([[2.0, 0.5],     # covariance matrix
-                  [0.5, 3.0]]),
-        np.array([1.1, 2.2]),     # positive inputs
-        np.array([]),             # negative inputs
-        np.array([0.3, 0.4]),     # positive output errors
-        np.array([]),             # negative output errors
-    ]
+    sensitivity_coefficients = np.array([2.0, 3.0])
 
-    mock_forward.return_value = np.array([1.0, 2.0])
-    mock_abs_err.return_value = np.array([0.2, 0.3])
-    mock_var_err.return_value = 5.0
-    mock_uncert_err.return_value = 1.5
+    mock_forward_coefficients.return_value = sensitivity_coefficients
 
-    propagated, error = calculate_direct_perturbation_uncertainty(
+    covariance_matrix = np.array(
+        [
+            [4.0, 1.0],
+            [1.0, 5.0],
+        ]
+    )
+
+    result = calculate_direct_perturbation_uncertainty(
         sens_calculation_method="Forward",
-        covariance_matrix=[[2.0, 0.5], [0.5, 3.0]],
-        unperturbed_output=10.0,
-        original_inputs=[1.0, 2.0],
-        positive_perturbed_outputs=[11.0, 22.0],
-        positive_perturbed_inputs=[1.1, 2.2],
-        error_propagation_flag=True,
-        unperturbed_output_error=0.5,
-        positive_perturbed_output_errors=[0.3, 0.4],
+        covariance_matrix=covariance_matrix,
+        original_inputs=np.array([1.0, 2.0]),
+        positive_perturbed_inputs=np.array([1.1, 2.1]),
+        positive_perturbed_outputs=np.array([10.0, 11.0]),
+        unperturbed_output=9.0,
     )
 
-    mock_forward.assert_called_once()
-    mock_abs_err.assert_called_once()
-    mock_var_err.assert_called_once()
-    mock_uncert_err.assert_called_once()
+    expected = np.sqrt(
+        sensitivity_coefficients
+        @ covariance_matrix
+        @ sensitivity_coefficients.T
+    )
 
-    assert isinstance(propagated, float)
-    assert isinstance(error, float)
+    assert np.isclose(result, expected)
 
 
-# ---------------------------------------------------------------------------
-# Backward method
-# ---------------------------------------------------------------------------
-
-@patch("src.WINDIGO.post_processing_main_functions.calculate_uncertainty_error")
-@patch("src.WINDIGO.post_processing_main_functions.calculate_direct_perturbation_variance_error")
-@patch("src.WINDIGO.post_processing_main_functions.calculate_absolute_backward_coefficient_errors")
-@patch("src.WINDIGO.post_processing_main_functions.calculate_backward_coefficients")
-@patch("src.WINDIGO.post_processing_main_functions.check_input_types")
-def test_direct_uncertainty_backward(
-    mock_check,
-    mock_backward,
-    mock_abs_err,
-    mock_var_err,
-    mock_uncert_err,
+@patch(
+    "WINDIGO.post_processing_main_functions."
+    "calculate_forward_coefficients"
+)
+def test_forward_coefficients_called_correctly(
+    mock_forward_coefficients,
 ):
-    """Backward method: dispatch and downstream calls."""
+    """
+    Verify the Forward coefficient calculation helper is used.
+    """
 
-    mock_check.return_value = [
-        np.array([]),             # positive outputs
-        np.array([9.0, 18.0]),    # negative outputs
-        np.array([[1.0, 0.2],
-                  [0.2, 2.0]]),   # covariance
-        np.array([]),             # positive inputs
-        np.array([0.9, 1.8]),     # negative inputs
-        np.array([]),             # positive output errors
-        np.array([0.3, 0.4]),     # negative output errors
-    ]
+    mock_forward_coefficients.return_value = np.array([1.0])
 
-    mock_backward.return_value = np.array([3.0, 4.0])
-    mock_abs_err.return_value = np.array([0.2, 0.3])
-    mock_var_err.return_value = 4.0
-    mock_uncert_err.return_value = 1.0
+    calculate_direct_perturbation_uncertainty(
+        sens_calculation_method="Forward",
+        covariance_matrix=np.array([[1.0]]),
+        original_inputs=np.array([10.0]),
+        positive_perturbed_inputs=np.array([11.0]),
+        positive_perturbed_outputs=np.array([101.0]),
+        unperturbed_output=100.0,
+    )
 
-    propagated, error = calculate_direct_perturbation_uncertainty(
+    mock_forward_coefficients.assert_called_once()
+
+
+@patch(
+    "WINDIGO.post_processing_main_functions."
+    "calculate_backward_coefficients"
+)
+def test_backward_coefficients_called_correctly(
+    mock_backward_coefficients,
+):
+    """
+    Verify the Backward coefficient calculation helper is used.
+    """
+
+    mock_backward_coefficients.return_value = np.array([1.0])
+
+    calculate_direct_perturbation_uncertainty(
         sens_calculation_method="Backward",
-        covariance_matrix=[[1.0, 0.2], [0.2, 2.0]],
-        unperturbed_output=10.0,
-        original_inputs=[1.0, 2.0],
-        negative_perturbed_outputs=[9.0, 18.0],
-        negative_perturbed_inputs=[0.9, 1.8],
-        error_propagation_flag=True,
-        unperturbed_output_error=0.5,
-        negative_perturbed_output_errors=[0.3, 0.4],
+        covariance_matrix=np.array([[1.0]]),
+        original_inputs=np.array([10.0]),
+        negative_perturbed_inputs=np.array([9.0]),
+        negative_perturbed_outputs=np.array([99.0]),
+        unperturbed_output=100.0,
     )
 
-    mock_backward.assert_called_once()
-    mock_abs_err.assert_called_once()
-    mock_var_err.assert_called_once()
-    mock_uncert_err.assert_called_once()
-
-    assert isinstance(propagated, float)
-    assert isinstance(error, float)
+    mock_backward_coefficients.assert_called_once()
 
 
-# ---------------------------------------------------------------------------
-# Central method
-# ---------------------------------------------------------------------------
-
-@patch("src.WINDIGO.post_processing_main_functions.calculate_uncertainty_error")
-@patch("src.WINDIGO.post_processing_main_functions.calculate_direct_perturbation_variance_error")
-@patch("src.WINDIGO.post_processing_main_functions.calculate_absolute_central_coefficient_errors")
-@patch("src.WINDIGO.post_processing_main_functions.calculate_central_coefficients")
-@patch("src.WINDIGO.post_processing_main_functions.check_input_types")
-def test_direct_uncertainty_central(
-    mock_check,
-    mock_central,
-    mock_abs_err,
-    mock_var_err,
-    mock_uncert_err,
+@patch(
+    "WINDIGO.post_processing_main_functions."
+    "calculate_central_coefficients"
+)
+def test_central_coefficients_called_correctly(
+    mock_central_coefficients,
 ):
-    """Central method: dispatch and downstream calls."""
+    """
+    Verify the Central coefficient calculation helper is used.
+    """
 
-    mock_check.return_value = [
-        np.array([11.0, 22.0]),   # positive outputs
-        np.array([9.0, 18.0]),    # negative outputs
-        np.array([[2.0, 0.5],
-                  [0.5, 3.0]]),   # covariance
-        np.array([1.1, 2.2]),     # positive inputs
-        np.array([0.9, 1.8]),     # negative inputs
-        np.array([0.3, 0.4]),     # positive output errors
-        np.array([0.2, 0.3]),     # negative output errors
-    ]
+    mock_central_coefficients.return_value = np.array([1.0])
 
-    mock_central.return_value = np.array([5.0, 6.0])
-    mock_abs_err.return_value = np.array([0.2, 0.3])
-    mock_var_err.return_value = 10.0
-    mock_uncert_err.return_value = 2.0
-
-    propagated, error = calculate_direct_perturbation_uncertainty(
+    calculate_direct_perturbation_uncertainty(
         sens_calculation_method="Central",
-        covariance_matrix=[[2.0, 0.5], [0.5, 3.0]],
-        unperturbed_output=10.0,
-        original_inputs=[1.0, 2.0],
-        positive_perturbed_outputs=[11.0, 22.0],
-        negative_perturbed_outputs=[9.0, 18.0],
-        positive_perturbed_inputs=[1.1, 2.2],
-        negative_perturbed_inputs=[0.9, 1.8],
-        error_propagation_flag=True,
-        positive_perturbed_output_errors=[0.3, 0.4],
-        negative_perturbed_output_errors=[0.2, 0.3],
+        covariance_matrix=np.array([[1.0]]),
+        original_inputs=np.array([10.0]),
+        positive_perturbed_inputs=np.array([11.0]),
+        negative_perturbed_inputs=np.array([9.0]),
+        positive_perturbed_outputs=np.array([101.0]),
+        negative_perturbed_outputs=np.array([99.0]),
+        unperturbed_output=100.0,
     )
 
-    mock_central.assert_called_once()
-    mock_abs_err.assert_called_once()
-    mock_var_err.assert_called_once()
-    mock_uncert_err.assert_called_once()
-
-    assert isinstance(propagated, float)
-    assert isinstance(error, float)
+    mock_central_coefficients.assert_called_once()
 
 
-# ---------------------------------------------------------------------------
-# Invalid method
-# ---------------------------------------------------------------------------
+@patch(
+    "WINDIGO.post_processing_main_functions.calculate_uncertainty_error"
+)
+@patch(
+    "WINDIGO.post_processing_main_functions."
+    "calculate_direct_perturbation_variance_error"
+)
+@patch(
+    "WINDIGO.post_processing_main_functions."
+    "calculate_absolute_forward_coefficient_errors"
+)
+@patch(
+    "WINDIGO.post_processing_main_functions."
+    "calculate_forward_coefficients"
+)
+def test_error_propagation_returns_uncertainty_and_error(
+    mock_forward_coefficients,
+    mock_coefficient_errors,
+    mock_variance_error,
+    mock_uncertainty_error,
+):
+    """
+    Verify error propagation returns both the uncertainty and
+    uncertainty error when requested.
+    """
 
-def test_direct_uncertainty_invalid_method():
-    """Invalid sensitivity method should raise an exception."""
-    with pytest.raises(Exception):
-        calculate_direct_perturbation_uncertainty(
-            sens_calculation_method="NotARealMethod",
-            covariance_matrix=[[1.0]],
-            original_inputs=[1.0],
-        )
+    mock_forward_coefficients.return_value = np.array([2.0])
+    mock_coefficient_errors.return_value = np.array([0.1])
 
+    mock_variance_error.return_value = 5.0
+    mock_uncertainty_error.return_value = 0.25
 
-# ---------------------------------------------------------------------------
-# Covariance matrix shape validation
-# ---------------------------------------------------------------------------
-
-def test_direct_uncertainty_non_square_covariance():
-    """Non-square covariance matrix should raise."""
-    with pytest.raises(Exception):
-        calculate_direct_perturbation_uncertainty(
-            sens_calculation_method="Forward",
-            covariance_matrix=[[1.0, 2.0]],
-            original_inputs=[1.0],
-            positive_perturbed_outputs=[10.0],
-            positive_perturbed_inputs=[1.1],
-            unperturbed_output=10.0,
-        )
-
-
-def test_direct_uncertainty_covariance_size_mismatch():
-    """Covariance matrix size must match original_inputs length."""
-    with pytest.raises(Exception):
+    uncertainty, uncertainty_error = (
         calculate_direct_perturbation_uncertainty(
             sens_calculation_method="Forward",
-            covariance_matrix=[[1.0, 0.2], [0.2, 1.0]],
-            original_inputs=[1.0],  # mismatch
-            positive_perturbed_outputs=[10.0],
-            positive_perturbed_inputs=[1.1],
-            unperturbed_output=10.0,
+            covariance_matrix=np.array([[4.0]]),
+            original_inputs=np.array([1.0]),
+            positive_perturbed_inputs=np.array([2.0]),
+            positive_perturbed_outputs=np.array([10.0]),
+            unperturbed_output=9.0,
+            error_propagation_flag=True,
+            unperturbed_output_error=0.1,
+            positive_perturbed_output_errors=np.array([0.2]),
         )
+    )
+
+    assert np.isclose(uncertainty, 4.0)
+    assert uncertainty_error == 0.25
+
+    mock_variance_error.assert_called_once()
+    mock_uncertainty_error.assert_called_once()
+
+
+@patch(
+    "WINDIGO.post_processing_main_functions."
+    "calculate_relative_central_coefficient_errors"
+)
+@patch(
+    "WINDIGO.post_processing_main_functions."
+    "calculate_direct_perturbation_variance_error"
+)
+@patch(
+    "WINDIGO.post_processing_main_functions.calculate_uncertainty_error"
+)
+@patch(
+    "WINDIGO.post_processing_main_functions."
+    "calculate_central_coefficients"
+)
+def test_relative_central_error_propagation_path(
+    mock_central_coefficients,
+    mock_uncertainty_error,
+    mock_variance_error,
+    mock_relative_errors,
+):
+    """
+    Verify the relative Central error propagation workflow uses the
+    corresponding helper function chain.
+    """
+
+    mock_central_coefficients.return_value = np.array([1.0])
+    mock_relative_errors.return_value = np.array([0.1])
+
+    mock_variance_error.return_value = 0.5
+    mock_uncertainty_error.return_value = 0.05
+
+    _, uncertainty_error = (
+        calculate_direct_perturbation_uncertainty(
+            sens_calculation_method="Central",
+            relative_flag=True,
+            covariance_matrix=np.array([[1.0]]),
+            original_inputs=np.array([1.0]),
+            positive_perturbed_inputs=np.array([1.1]),
+            negative_perturbed_inputs=np.array([0.9]),
+            positive_perturbed_outputs=np.array([2.0]),
+            negative_perturbed_outputs=np.array([1.8]),
+            unperturbed_output=1.9,
+            error_propagation_flag=True,
+            unperturbed_output_error=0.01,
+            positive_perturbed_output_errors=np.array([0.01]),
+            negative_perturbed_output_errors=np.array([0.01]),
+        )
+    )
+
+    mock_relative_errors.assert_called_once()
+    mock_variance_error.assert_called_once()
+    mock_uncertainty_error.assert_called_once()
+
+    assert uncertainty_error == 0.05
