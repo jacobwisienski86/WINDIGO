@@ -53,7 +53,7 @@ def calculate_forward_coefficients(
     positive_perturbed_outputs : ndarray
         Outputs from simulations that utilized positively perturbed inputs.
 
-    unperturbed_output : int
+    unperturbed_output : float
         Output from a simulation that used unperturbed inputs. This is the
         reference value that perturbed outputs deviate from.
 
@@ -189,7 +189,7 @@ def calculate_backward_coefficients(
     negative_perturbed_outputs : ndarray
         Outputs from simulations that utilized negatively perturbed inputs.
 
-    unperturbed_output : int
+    unperturbed_output : float
         Output from a simulation that used unperturbed inputs.
 
     negative_perturbed_inputs : ndarray
@@ -329,7 +329,7 @@ def calculate_central_coefficients(
     negative_perturbed_outputs : ndarray
         Outputs from simulations that utilized negatively perturbed inputs.
 
-    unperturbed_output : int
+    unperturbed_output : float
         Output from a simulation that used unperturbed inputs.
 
     original_inputs : ndarray
@@ -573,9 +573,18 @@ def plot_relative_sens(
     plt.show()
 
 def calculate_direct_perturbation_variance_error(
-        absolute_sensitivity_coefficients,
-        absolute_coefficient_errors,
+        sensitivity_coefficients,
+        coefficient_errors,
         covariance_matrix,
+        sens_calculation_method,
+        relative_flag,
+        original_inputs=None,
+        positive_perturbed_inputs=None,
+        negative_perturbed_inputs=None,
+        unperturbed_output=None,
+        positive_perturbed_outputs=None,
+        negative_perturbed_outputs=None,
+        unperturbed_output_error=None,
 ):
     """
     Calculates the error of the variance calculated from the direct 
@@ -583,18 +592,67 @@ def calculate_direct_perturbation_variance_error(
 
     Parameters
     ----------
-    absolute_sensitivity_coefficients : ndarray
-        Set of absolute sensitivity coefficients relating the inputs and 
+    sensitivity_coefficients : ndarray
+        Set of sensitivity coefficients relating the inputs and 
         outputs of interest.
     
-    absolute_sensitivity_errors : ndarray
+    sensitivity_errors : ndarray
         Errors associated with the coefficients within
-        absolute_sensitivity_coefficients.
+        sensitivity_coefficients.
 
     covariance_matrix : ndarray
         Matrix representing the covariances between the original inputs 
         that are subsequently altered as part of the direct perturbation 
         uncertainty quantification procedure.
+
+    sens_calculation_method : str
+        Desired method used to calculate sensitivity coefficients.
+        Options: Forward, Backward, Central
+
+    relative_flag : bool
+        Flag used to determine whether the sensitivity coefficients will be in
+        their absolute or relative forms.
+
+    original_inputs : ndarray, optional
+        Unperturbed inputs used to obtain the unperturbed simulation
+        output(s) of interest. Required for Forward and Backward sensitivity
+        coefficient calculations.
+        Default is None.
+
+    positive_perturbed_inputs : ndarray, optional
+        Inputs used in simulations to obtain the outputs given in
+        positive_perturbed_outputs. Required for the Forward and Central 
+        sensitivity coefficient calculations.
+        Default is None.
+
+    negative_perturbed_inputs : ndarray, optional
+        Inputs used in simulations to obtain the outputs given in
+        negative_perturbed_outputs. Required for the Backward and Central 
+        sensitivity coefficient calculations.
+        Default is None.  
+
+    unperturbed_output : float, optional
+        Output from a simulation that used unperturbed inputs. This
+        is the reference value that perturbed outputs deviate from. 
+        Required for Forward and Backward sensitivity coefficient
+        calculations.
+        Default is None.
+
+    positive_perturbed_outputs : ndarray, optional
+        Outputs from simulations that utilized positively-perturbed 
+        inputs. Required for Forward and Central sensitivity coefficient
+        calculations.
+        Default is None.
+
+    negative_perturbed_outputs : ndarray, optional
+        Outputs from simulations that utilized negatively-perturbed 
+        inputs. Required for Backward and Central sensitivity coefficient
+        calculations.
+        Default is None.   
+
+    unperturbed_output_error : float, optional
+        Error of the output parameter calculated using unperturbed inputs.
+        Default is None.
 
     Returns
     ----------
@@ -603,38 +661,176 @@ def calculate_direct_perturbation_variance_error(
         using the direct perturbation methodology.
     """
 
-    # Set a blank list to contain the uncertainties of terms added when using
-    # the non-vectorized form of the Sandwich Rule
+    variance_error = 0
 
-    intermediate_terms = []
+    if sens_calculation_method == 'Forward':
 
-    # Use the non-vectorized form of the Sandwich Rule and covariance matrix
-    # symmetry to calculate the uncertainty of each term added within 
-    # the Sandwich Rule
+        if relative_flag:
 
-    for ii in range(0, len(absolute_sensitivity_coefficients)):
-        term = 0
-        sum_term = 0
+            for kk in range(0, len(sensitivity_coefficients)):
 
-        term += 2*absolute_sensitivity_coefficients[ii]*covariance_matrix[ii, ii]
+                xi_k = 0
 
-        for jj in range(0, len(absolute_sensitivity_coefficients)):
-            if jj == ii:
-                continue
-            else:
-                sum_term += 2*absolute_sensitivity_coefficients[jj]*covariance_matrix[ii,jj]
+                for jj in range(0, len(sensitivity_coefficients)):
+                    xi_k += 2 * sensitivity_coefficients[jj] * covariance_matrix[kk, jj]
 
-        term += sum_term
-        intermediate_terms.append(term)
+                eta_k = positive_perturbed_inputs[kk] - original_inputs[kk]
 
-    # Convert the intermediate_terms to a Numpy array
+                variance_error += xi_k**2 * coefficient_errors**2
 
-    intermediate_terms = np.array(intermediate_terms)
+                for ii in range(0, len(sensitivity_coefficients)):
 
-    # Use the intermediate_terms and the absolute sensitivity coefficient errors
-    # to find the error of the variance
+                    xi_i = 0
 
-    variance_error = np.sqrt(np.sum(intermediate_terms**2 * absolute_coefficient_errors**2))
+                    if ii <= kk:
+                        continue
+
+                    else:
+                        for jj in range(0, len(sensitivity_coefficients)):
+                            xi_i += 2 * sensitivity_coefficients[jj] * covariance_matrix[ii, jj]
+
+                        eta_i = positive_perturbed_inputs[ii] - original_inputs[ii]
+                        variance_error += (
+                            2*(xi_k * xi_i * original_inputs[kk] * original_inputs[ii] 
+                               * positive_perturbed_outputs[kk] * positive_perturbed_outputs[ii] * 
+                               unperturbed_output_error**2) / 
+                            (eta_k * eta_i * unperturbed_output**4))            
+
+        else:
+
+            for kk in range(0, len(sensitivity_coefficients)):
+
+                xi_k = 0
+
+                for jj in range(0, len(sensitivity_coefficients)):
+                    xi_k += 2 * sensitivity_coefficients[jj] * covariance_matrix[kk, jj]
+
+                eta_k = positive_perturbed_inputs[kk] - original_inputs[kk]
+
+                variance_error += xi_k**2 * coefficient_errors**2
+
+                for ii in range(0, len(sensitivity_coefficients)):
+
+                    xi_i = 0
+
+                    if ii <= kk:
+                        continue
+
+                    else:
+                        for jj in range(0, len(sensitivity_coefficients)):
+                            xi_i += 2 * sensitivity_coefficients[jj] * covariance_matrix[ii, jj]
+
+                        eta_i = positive_perturbed_inputs[ii] - original_inputs[ii]
+                        variance_error += 2*(xi_k * xi_i * unperturbed_output_error**2) / (eta_k * eta_i)
+
+    elif sens_calculation_method == 'Backward':
+
+        if relative_flag:
+
+            for kk in range(0, len(sensitivity_coefficients)):
+
+                xi_k = 0
+
+                for jj in range(0, len(sensitivity_coefficients)):
+                    xi_k += 2 * sensitivity_coefficients[jj] * covariance_matrix[kk, jj]
+
+                eta_k = original_inputs[kk] - negative_perturbed_inputs[kk]
+
+                variance_error += xi_k**2 * coefficient_errors**2
+
+                for ii in range(0, len(sensitivity_coefficients)):
+
+                    xi_i = 0
+
+                    if ii <= kk:
+                        continue
+
+                    else:
+                        for jj in range(0, len(sensitivity_coefficients)):
+                            xi_i += 2 * sensitivity_coefficients[jj] * covariance_matrix[ii, jj]
+
+                        eta_i = original_inputs[ii] - negative_perturbed_inputs[ii]
+                        variance_error += (
+                            2*(xi_k * xi_i * original_inputs[kk] * original_inputs[ii] 
+                               * negative_perturbed_outputs[kk] * negative_perturbed_outputs[ii] * 
+                               unperturbed_output_error**2) / 
+                            (eta_k * eta_i * unperturbed_output**4))            
+
+        else:
+
+            for kk in range(0, len(sensitivity_coefficients)):
+
+                xi_k = 0
+
+                for jj in range(0, len(sensitivity_coefficients)):
+                    xi_k += 2 * sensitivity_coefficients[jj] * covariance_matrix[kk, jj]
+
+                eta_k = original_inputs[kk] - negative_perturbed_inputs[kk]
+
+                variance_error += xi_k**2 * coefficient_errors**2
+
+                for ii in range(0, len(sensitivity_coefficients)):
+
+                    xi_i = 0
+
+                    if ii <= kk:
+                        continue
+
+                    else:
+                        for jj in range(0, len(sensitivity_coefficients)):
+                            xi_i += 2 * sensitivity_coefficients[jj] * covariance_matrix[ii, jj]
+
+                        eta_i = original_inputs[ii] - negative_perturbed_inputs[ii]
+                        variance_error += 2*(xi_k * xi_i * unperturbed_output_error**2) / (eta_k * eta_i)
+
+    elif sens_calculation_method == 'Central':
+
+        if relative_flag:
+
+            for kk in range(0, len(sensitivity_coefficients)):
+
+                xi_k = 0
+
+                for jj in range(0, len(sensitivity_coefficients)):
+                    xi_k += 2 * sensitivity_coefficients[jj] * covariance_matrix[kk, jj]
+
+                eta_k = positive_perturbed_inputs[kk] - negative_perturbed_inputs[kk]
+
+                variance_error += xi_k**2 * coefficient_errors**2
+
+                for ii in range(0, len(sensitivity_coefficients)):
+
+                    xi_i = 0
+
+                    if ii <= kk:
+                        continue
+
+                    else:
+                        for jj in range(0, len(sensitivity_coefficients)):
+                            xi_i += 2 * sensitivity_coefficients[jj] * covariance_matrix[ii, jj]
+
+                        eta_i = positive_perturbed_inputs[ii] - negative_perturbed_inputs[ii]
+                        variance_error += (
+                            2*(xi_k * xi_i * original_inputs[kk] * original_inputs[ii] 
+                               * (negative_perturbed_outputs[kk] - positive_perturbed_outputs[kk])
+                               * (negative_perturbed_outputs[ii] - positive_perturbed_outputs[ii])
+                               * unperturbed_output_error**2) / 
+                            (eta_k * eta_i * unperturbed_output**4))            
+
+        else:
+
+            for kk in range(0, len(sensitivity_coefficients)):
+
+                xi_k = 0
+
+                for jj in range(0, len(sensitivity_coefficients)):
+                    xi_k += 2 * sensitivity_coefficients[jj] * covariance_matrix[kk, jj]
+
+                eta_k = positive_perturbed_inputs[kk] - negative_perturbed_inputs[kk]
+
+                variance_error += xi_k**2 * coefficient_errors**2
+
+        variance_error = np.sqrt(variance_error)
 
     return variance_error
 

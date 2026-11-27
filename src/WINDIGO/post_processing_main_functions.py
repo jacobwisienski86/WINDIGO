@@ -51,7 +51,7 @@ def generate_relative_sensitivity_plot(
         Desired method used to calculate sensitivity coefficients.
         Options: Forward, Backward, Central
 
-    unperturbed_output : int
+    unperturbed_output : float
         Output from a simulation that used unperturbed inputs. This
         is the reference value that perturbed outputs deviate from.
 
@@ -285,7 +285,7 @@ def calculate_direct_perturbation_uncertainty(
         Flag used to determine whether the sensitivity coefficients will be in
         their absolute or relative forms.
 
-    unperturbed_output : int, optional
+    unperturbed_output : float, optional
         Output from a simulation that used unperturbed inputs. This
         is the reference value that perturbed outputs deviate from. 
         Required for Forward and Backward sensitivity coefficient
@@ -550,9 +550,18 @@ def calculate_direct_perturbation_uncertainty(
     if coefficient_errors is not None:
 
         variance_error = calculate_direct_perturbation_variance_error(
-            absolute_sensitivity_coefficients=absolute_sensitivity_coefficients,
-            absolute_coefficient_errors=absolute_coefficient_errors,
-            covariance_matrix=covariance_matrix
+            sensitivity_coefficients=sensitivity_coefficients,
+            coefficient_errors=coefficient_errors,
+            covariance_matrix=covariance_matrix,
+            sens_calculation_method=sens_calculation_method,
+            relative_flag=relative_flag,
+            original_inputs=original_inputs,
+            positive_perturbed_inputs=positive_perturbed_inputs,
+            negative_perturbed_inputs=negative_perturbed_inputs,
+            unperturbed_output=unperturbed_output,
+            positive_perturbed_outputs=positive_perturbed_outputs,
+            negative_perturbed_outputs=negative_perturbed_outputs,
+            unperturbed_output_error=unperturbed_output_error
         )
 
         uncertainty_error = calculate_uncertainty_error(
