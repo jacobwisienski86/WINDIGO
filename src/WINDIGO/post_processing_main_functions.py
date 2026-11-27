@@ -253,6 +253,7 @@ def generate_relative_sensitivity_plot(
 def calculate_direct_perturbation_uncertainty(
     sens_calculation_method,
     covariance_matrix,
+    relative_flag=False,
     unperturbed_output=None,
     original_inputs=None,
     positive_perturbed_outputs=None,
@@ -279,6 +280,10 @@ def calculate_direct_perturbation_uncertainty(
         Matrix representing the covariances between the original inputs 
         that are subsequently altered as part of the direct perturbation 
         uncertainty quantification procedure.
+
+    relative_flag : bool
+        Flag used to determine whether the sensitivity coefficients will be in
+        their absolute or relative forms.
 
     unperturbed_output : int, optional
         Output from a simulation that used unperturbed inputs. This
@@ -403,13 +408,9 @@ def calculate_direct_perturbation_uncertainty(
             'inputs array.'
         )
 
-    # Set the flag to calculate absolute sensitivity coefficients 
-
-    relative_flag = False
-
     # Set a default value for the sensitivity coefficient errors 
 
-    absolute_coefficient_errors = None
+    coefficient_errors = None
 
     # Calculate the as-requested absolute sensitivity coefficients 
     # and their associated errors
@@ -425,7 +426,7 @@ def calculate_direct_perturbation_uncertainty(
                 'must have the same length'
             )
 
-        absolute_sensitivity_coefficients = calculate_forward_coefficients(
+        sensitivity_coefficients = calculate_forward_coefficients(
             positive_perturbed_outputs=positive_perturbed_outputs,
             unperturbed_output=unperturbed_output,
             positive_perturbed_inputs=positive_perturbed_inputs,
@@ -434,13 +435,23 @@ def calculate_direct_perturbation_uncertainty(
         )
 
         if error_propagation_flag:
-
-            absolute_coefficient_errors = calculate_absolute_forward_coefficient_errors(
-                original_inputs=original_inputs,
-                positive_perturbed_inputs=positive_perturbed_inputs,
-                unperturbed_output_error=unperturbed_output_error,
-                positive_perturbed_output_errors=positive_perturbed_output_errors
-            )
+        
+            if relative_flag:
+                coefficient_errors = calculate_relative_forward_coefficient_errors(
+                    original_inputs=original_inputs,
+                    positive_perturbed_inputs=positive_perturbed_inputs,
+                    unperturbed_output=unperturbed_output,
+                    positive_perturbed_outputs=positive_perturbed_outputs,
+                    unperturbed_output_error=unperturbed_output_error,
+                    positive_perturbed_output_errors=positive_perturbed_output_errors
+                )
+            else:
+                coefficient_errors = calculate_absolute_forward_coefficient_errors(
+                    original_inputs=original_inputs,
+                    positive_perturbed_inputs=positive_perturbed_inputs,
+                    unperturbed_output_error=unperturbed_output_error,
+                    positive_perturbed_output_errors=positive_perturbed_output_errors
+                )
 
     elif sens_calculation_method == 'Backward':
 
@@ -453,7 +464,7 @@ def calculate_direct_perturbation_uncertainty(
                 'must have the same length'
             )
 
-        absolute_sensitivity_coefficients = calculate_backward_coefficients(
+        sensitivity_coefficients = calculate_backward_coefficients(
             negative_perturbed_outputs=negative_perturbed_outputs,
             unperturbed_output=unperturbed_output,
             negative_perturbed_inputs=negative_perturbed_inputs,
@@ -462,12 +473,23 @@ def calculate_direct_perturbation_uncertainty(
         )
 
         if error_propagation_flag:
-            absolute_coefficient_errors = calculate_absolute_backward_coefficient_errors(
-                original_inputs=original_inputs,
-                negative_perturbed_inputs=negative_perturbed_inputs,
-                unperturbed_output_error=unperturbed_output_error,
-                negative_perturbed_output_errors=negative_perturbed_output_errors
-            )
+
+            if relative_flag:
+                coefficient_errors = calculate_relative_backward_coefficient_errors(
+                    original_inputs=original_inputs,
+                    negative_perturbed_inputs=negative_perturbed_inputs,
+                    unperturbed_output=unperturbed_output,
+                    negative_perturbed_outputs=negative_perturbed_outputs,
+                    unperturbed_output_error=unperturbed_output_error,
+                    negative_perturbed_output_errors=negative_perturbed_output_errors
+                )
+            else:
+                coefficient_errors = calculate_absolute_backward_coefficient_errors(
+                    original_inputs=original_inputs,
+                    negative_perturbed_inputs=negative_perturbed_inputs,
+                    unperturbed_output_error=unperturbed_output_error,
+                    negative_perturbed_output_errors=negative_perturbed_output_errors
+                )
 
     elif sens_calculation_method == 'Central':
 
@@ -480,7 +502,7 @@ def calculate_direct_perturbation_uncertainty(
                 'must have the same length'
             )
 
-        absolute_sensitivity_coefficients = calculate_central_coefficients(
+        sensitivity_coefficients = calculate_central_coefficients(
             positive_perturbed_outputs=positive_perturbed_outputs,
             negative_perturbed_outputs=negative_perturbed_outputs,
             unperturbed_output=unperturbed_output,
@@ -491,12 +513,26 @@ def calculate_direct_perturbation_uncertainty(
         )
 
         if error_propagation_flag:
-            absolute_coefficient_errors = calculate_absolute_central_coefficient_errors(
-                positive_perturbed_inputs=positive_perturbed_inputs,
-                negative_perturbed_inputs=negative_perturbed_inputs,
-                positive_perturbed_output_errors=positive_perturbed_output_errors,
-                negative_perturbed_output_errors=negative_perturbed_output_errors
-            )
+
+            if relative_flag:
+                coefficient_errors - calculate_relative_central_coefficient_errors(
+                    original_inputs=original_inputs,
+                    positive_perturbed_inputs=positive_perturbed_inputs,
+                    negative_perturbed_inputs=negative_perturbed_inputs,
+                    unperturbed_output=unperturbed_output,
+                    positive_perturbed_outputs=positive_perturbed_outputs,
+                    negative_perturbed_outputs=negative_perturbed_outputs,
+                    unperturbed_output_error=unperturbed_output_error,
+                    positive_perturbed_output_errors=positive_perturbed_output_errors,
+                    negative_perturbed_output_errors=negative_perturbed_output_errors
+                )
+            else:
+                coefficient_errors = calculate_absolute_central_coefficient_errors(
+                    positive_perturbed_inputs=positive_perturbed_inputs,
+                    negative_perturbed_inputs=negative_perturbed_inputs,
+                    positive_perturbed_output_errors=positive_perturbed_output_errors,
+                    negative_perturbed_output_errors=negative_perturbed_output_errors
+                )
 
     else:
         raise Exception('Invalid sensitivity coefficient calculation method')
@@ -504,14 +540,14 @@ def calculate_direct_perturbation_uncertainty(
     # Calculate the uncertainty using the sensitivity coefficients and covariance matrix
 
     propagated_uncertainty = np.sqrt(
-        absolute_sensitivity_coefficients
+        sensitivity_coefficients
         @ covariance_matrix
-        @ absolute_sensitivity_coefficients.T
+        @ sensitivity_coefficients.T
     )
 
     # Calculate the error of the propagated uncertainty if desired
 
-    if absolute_coefficient_errors is not None:
+    if coefficient_errors is not None:
 
         variance_error = calculate_direct_perturbation_variance_error(
             absolute_sensitivity_coefficients=absolute_sensitivity_coefficients,
