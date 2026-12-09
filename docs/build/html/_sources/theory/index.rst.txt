@@ -8,4 +8,3 @@ and uncertainty analyses WINDIGO assists with.
    :maxdepth: 1
 
    nuclear_data_uq
-   additional_uq
