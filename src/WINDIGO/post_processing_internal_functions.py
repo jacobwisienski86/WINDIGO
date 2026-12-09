@@ -573,36 +573,36 @@ def plot_relative_sens(
     plt.show()
 
 def calculate_direct_perturbation_variance_error(
-        sensitivity_coefficients,
-        coefficient_errors,
-        covariance_matrix,
-        sens_calculation_method,
-        relative_flag,
-        original_inputs=None,
-        positive_perturbed_inputs=None,
-        negative_perturbed_inputs=None,
-        unperturbed_output=None,
-        positive_perturbed_outputs=None,
-        negative_perturbed_outputs=None,
-        unperturbed_output_error=None,
+    sensitivity_coefficients,
+    coefficient_errors,
+    covariance_matrix,
+    sens_calculation_method,
+    relative_flag,
+    original_inputs=None,
+    positive_perturbed_inputs=None,
+    negative_perturbed_inputs=None,
+    unperturbed_output=None,
+    positive_perturbed_outputs=None,
+    negative_perturbed_outputs=None,
+    unperturbed_output_error=None,
 ):
     """
-    Calculates the error of the variance calculated from the direct 
+    Calculates the error of the variance calculated from the direct
     perturbation methodology utilizing the Sandwich Rule.
 
     Parameters
     ----------
     sensitivity_coefficients : ndarray
-        Set of sensitivity coefficients relating the inputs and 
+        Set of sensitivity coefficients relating the inputs and
         outputs of interest.
-    
-    sensitivity_errors : ndarray
+
+    coefficient_errors : ndarray
         Errors associated with the coefficients within
         sensitivity_coefficients.
 
     covariance_matrix : ndarray
-        Matrix representing the covariances between the original inputs 
-        that are subsequently altered as part of the direct perturbation 
+        Matrix representing the covariances between the original inputs
+        that are subsequently altered as part of the direct perturbation
         uncertainty quantification procedure.
 
     sens_calculation_method : str
@@ -621,314 +621,485 @@ def calculate_direct_perturbation_variance_error(
 
     positive_perturbed_inputs : ndarray, optional
         Inputs used in simulations to obtain the outputs given in
-        positive_perturbed_outputs. Required for the Forward and Central 
+        positive_perturbed_outputs. Required for the Forward and Central
         sensitivity coefficient calculations.
         Default is None.
 
     negative_perturbed_inputs : ndarray, optional
         Inputs used in simulations to obtain the outputs given in
-        negative_perturbed_outputs. Required for the Backward and Central 
+        negative_perturbed_outputs. Required for the Backward and Central
         sensitivity coefficient calculations.
-        Default is None.  
+        Default is None.
 
     unperturbed_output : float, optional
         Output from a simulation that used unperturbed inputs. This
-        is the reference value that perturbed outputs deviate from. 
+        is the reference value that perturbed outputs deviate from.
         Required for Forward and Backward sensitivity coefficient
         calculations.
         Default is None.
 
     positive_perturbed_outputs : ndarray, optional
-        Outputs from simulations that utilized positively-perturbed 
+        Outputs from simulations that utilized positively-perturbed
         inputs. Required for Forward and Central sensitivity coefficient
         calculations.
         Default is None.
 
     negative_perturbed_outputs : ndarray, optional
-        Outputs from simulations that utilized negatively-perturbed 
+        Outputs from simulations that utilized negatively-perturbed
         inputs. Required for Backward and Central sensitivity coefficient
         calculations.
-        Default is None.   
+        Default is None.
 
     unperturbed_output_error : float, optional
         Error of the output parameter calculated using unperturbed inputs.
         Default is None.
 
     Returns
-    ----------
+    -------
     variance_error : float
         The error associated with the variance of the uncertainty propagated
         using the direct perturbation methodology.
     """
-
+    # Set an initial value for the uncertainty of the variance
     variance_error = 0
 
-    if sens_calculation_method == 'Forward':
+    # Forward Differencing Variance Uncertainty
+    if sens_calculation_method == "Forward":
 
+        # Forward Differencing with Relative Sensitivity Coefficients
         if relative_flag:
 
-            for kk in range(0, len(sensitivity_coefficients)):
+            for kk in range(len(sensitivity_coefficients)):
 
                 xi_k = 0
 
-                for jj in range(0, len(sensitivity_coefficients)):
-                    xi_k += 2 * sensitivity_coefficients[jj] * covariance_matrix[kk, jj]
+                for jj in range(len(sensitivity_coefficients)):
+                    xi_k += (
+                        2
+                        * sensitivity_coefficients[jj]
+                        * covariance_matrix[kk, jj]
+                    )
 
-                eta_k = positive_perturbed_inputs[kk] - original_inputs[kk]
+                eta_k = (
+                    positive_perturbed_inputs[kk]
+                    - original_inputs[kk]
+                )
 
-                variance_error += xi_k**2 * coefficient_errors[kk]**2
+                variance_error += (
+                    xi_k**2 * coefficient_errors[kk]**2
+                )
 
-                for ii in range(0, len(sensitivity_coefficients)):
+                for ii in range(len(sensitivity_coefficients)):
 
                     xi_i = 0
 
                     if ii <= kk:
                         continue
 
-                    else:
-                        for jj in range(0, len(sensitivity_coefficients)):
-                            xi_i += 2 * sensitivity_coefficients[jj] * covariance_matrix[ii, jj]
+                    for jj in range(len(sensitivity_coefficients)):
+                        xi_i += (
+                            2
+                            * sensitivity_coefficients[jj]
+                            * covariance_matrix[ii, jj]
+                        )
 
-                        eta_i = positive_perturbed_inputs[ii] - original_inputs[ii]
-                        variance_error += (
-                            2*(xi_k * xi_i * original_inputs[kk] * original_inputs[ii] 
-                               * positive_perturbed_outputs[kk] * positive_perturbed_outputs[ii] * 
-                               unperturbed_output_error**2) / 
-                            (eta_k * eta_i * unperturbed_output**4))            
+                    eta_i = (
+                        positive_perturbed_inputs[ii]
+                        - original_inputs[ii]
+                    )
 
+                    variance_error += (
+                        2
+                        * (
+                            xi_k
+                            * xi_i
+                            * original_inputs[kk]
+                            * original_inputs[ii]
+                            * positive_perturbed_outputs[kk]
+                            * positive_perturbed_outputs[ii]
+                            * unperturbed_output_error**2
+                        )
+                        / (
+                            eta_k
+                            * eta_i
+                            * unperturbed_output**4
+                        )
+                    )
+
+        # Forward Differencing with Absolute Sensitivity Coefficients
         else:
 
-            for kk in range(0, len(sensitivity_coefficients)):
+            for kk in range(len(sensitivity_coefficients)):
 
                 xi_k = 0
 
-                for jj in range(0, len(sensitivity_coefficients)):
-                    xi_k += 2 * sensitivity_coefficients[jj] * covariance_matrix[kk, jj]
+                for jj in range(len(sensitivity_coefficients)):
+                    xi_k += (
+                        2
+                        * sensitivity_coefficients[jj]
+                        * covariance_matrix[kk, jj]
+                    )
 
-                eta_k = positive_perturbed_inputs[kk] - original_inputs[kk]
+                eta_k = (
+                    positive_perturbed_inputs[kk]
+                    - original_inputs[kk]
+                )
 
-                variance_error += xi_k**2 * coefficient_errors[kk]**2
+                variance_error += (
+                    xi_k**2 * coefficient_errors[kk]**2
+                )
 
-                for ii in range(0, len(sensitivity_coefficients)):
+                for ii in range(len(sensitivity_coefficients)):
 
                     xi_i = 0
 
                     if ii <= kk:
                         continue
 
-                    else:
-                        for jj in range(0, len(sensitivity_coefficients)):
-                            xi_i += 2 * sensitivity_coefficients[jj] * covariance_matrix[ii, jj]
+                    for jj in range(len(sensitivity_coefficients)):
+                        xi_i += (
+                            2
+                            * sensitivity_coefficients[jj]
+                            * covariance_matrix[ii, jj]
+                        )
 
-                        eta_i = positive_perturbed_inputs[ii] - original_inputs[ii]
-                        variance_error += 2*(xi_k * xi_i * unperturbed_output_error**2) / (eta_k * eta_i)
+                    eta_i = (
+                        positive_perturbed_inputs[ii]
+                        - original_inputs[ii]
+                    )
 
-    elif sens_calculation_method == 'Backward':
+                    variance_error += (
+                        2
+                        * (
+                            xi_k
+                            * xi_i
+                            * unperturbed_output_error**2
+                        )
+                        / (eta_k * eta_i)
+                    )
 
+    # Backward Differencing Variance Uncertainty
+    elif sens_calculation_method == "Backward":
+
+        # Backward Differencing with Relative Sensitivity Coefficients
         if relative_flag:
 
-            for kk in range(0, len(sensitivity_coefficients)):
+            for kk in range(len(sensitivity_coefficients)):
 
                 xi_k = 0
 
-                for jj in range(0, len(sensitivity_coefficients)):
-                    xi_k += 2 * sensitivity_coefficients[jj] * covariance_matrix[kk, jj]
+                for jj in range(len(sensitivity_coefficients)):
+                    xi_k += (
+                        2
+                        * sensitivity_coefficients[jj]
+                        * covariance_matrix[kk, jj]
+                    )
 
-                eta_k = original_inputs[kk] - negative_perturbed_inputs[kk]
+                eta_k = (
+                    original_inputs[kk]
+                    - negative_perturbed_inputs[kk]
+                )
 
-                variance_error += xi_k**2 * coefficient_errors[kk]**2
+                variance_error += (
+                    xi_k**2 * coefficient_errors[kk]**2
+                )
 
-                for ii in range(0, len(sensitivity_coefficients)):
+                for ii in range(len(sensitivity_coefficients)):
 
                     xi_i = 0
 
                     if ii <= kk:
                         continue
 
-                    else:
-                        for jj in range(0, len(sensitivity_coefficients)):
-                            xi_i += 2 * sensitivity_coefficients[jj] * covariance_matrix[ii, jj]
+                    for jj in range(len(sensitivity_coefficients)):
+                        xi_i += (
+                            2
+                            * sensitivity_coefficients[jj]
+                            * covariance_matrix[ii, jj]
+                        )
 
-                        eta_i = original_inputs[ii] - negative_perturbed_inputs[ii]
-                        variance_error += (
-                            2*(xi_k * xi_i * original_inputs[kk] * original_inputs[ii] 
-                               * negative_perturbed_outputs[kk] * negative_perturbed_outputs[ii] * 
-                               unperturbed_output_error**2) / 
-                            (eta_k * eta_i * unperturbed_output**4))            
+                    eta_i = (
+                        original_inputs[ii]
+                        - negative_perturbed_inputs[ii]
+                    )
 
+                    variance_error += (
+                        2
+                        * (
+                            xi_k
+                            * xi_i
+                            * original_inputs[kk]
+                            * original_inputs[ii]
+                            * negative_perturbed_outputs[kk]
+                            * negative_perturbed_outputs[ii]
+                            * unperturbed_output_error**2
+                        )
+                        / (
+                            eta_k
+                            * eta_i
+                            * unperturbed_output**4
+                        )
+                    )
+
+        # Backward Differencing with Absolute Sensitivity Coefficients
         else:
 
-            for kk in range(0, len(sensitivity_coefficients)):
+            for kk in range(len(sensitivity_coefficients)):
 
                 xi_k = 0
 
-                for jj in range(0, len(sensitivity_coefficients)):
-                    xi_k += 2 * sensitivity_coefficients[jj] * covariance_matrix[kk, jj]
+                for jj in range(len(sensitivity_coefficients)):
+                    xi_k += (
+                        2
+                        * sensitivity_coefficients[jj]
+                        * covariance_matrix[kk, jj]
+                    )
 
-                eta_k = original_inputs[kk] - negative_perturbed_inputs[kk]
+                eta_k = (
+                    original_inputs[kk]
+                    - negative_perturbed_inputs[kk]
+                )
 
-                variance_error += xi_k**2 * coefficient_errors[kk]**2
+                variance_error += (
+                    xi_k**2 * coefficient_errors[kk]**2
+                )
 
-                for ii in range(0, len(sensitivity_coefficients)):
+                for ii in range(len(sensitivity_coefficients)):
 
                     xi_i = 0
 
                     if ii <= kk:
                         continue
 
-                    else:
-                        for jj in range(0, len(sensitivity_coefficients)):
-                            xi_i += 2 * sensitivity_coefficients[jj] * covariance_matrix[ii, jj]
+                    for jj in range(len(sensitivity_coefficients)):
+                        xi_i += (
+                            2
+                            * sensitivity_coefficients[jj]
+                            * covariance_matrix[ii, jj]
+                        )
 
-                        eta_i = original_inputs[ii] - negative_perturbed_inputs[ii]
-                        variance_error += 2*(xi_k * xi_i * unperturbed_output_error**2) / (eta_k * eta_i)
+                    eta_i = (
+                        original_inputs[ii]
+                        - negative_perturbed_inputs[ii]
+                    )
 
-    elif sens_calculation_method == 'Central':
+                    variance_error += (
+                        2
+                        * (
+                            xi_k
+                            * xi_i
+                            * unperturbed_output_error**2
+                        )
+                        / (eta_k * eta_i)
+                    )
 
+    # Central Differencing Variance Uncertainty
+    elif sens_calculation_method == "Central":
+
+        # Central Differencing with Relative Sensitivity Coefficients
         if relative_flag:
 
-            for kk in range(0, len(sensitivity_coefficients)):
+            for kk in range(len(sensitivity_coefficients)):
 
                 xi_k = 0
 
-                for jj in range(0, len(sensitivity_coefficients)):
-                    xi_k += 2 * sensitivity_coefficients[jj] * covariance_matrix[kk, jj]
+                for jj in range(len(sensitivity_coefficients)):
+                    xi_k += (
+                        2
+                        * sensitivity_coefficients[jj]
+                        * covariance_matrix[kk, jj]
+                    )
 
-                eta_k = positive_perturbed_inputs[kk] - negative_perturbed_inputs[kk]
+                eta_k = (
+                    positive_perturbed_inputs[kk]
+                    - negative_perturbed_inputs[kk]
+                )
 
-                variance_error += xi_k**2 * coefficient_errors[kk]**2
+                variance_error += (
+                    xi_k**2 * coefficient_errors[kk]**2
+                )
 
-                for ii in range(0, len(sensitivity_coefficients)):
+                for ii in range(len(sensitivity_coefficients)):
 
                     xi_i = 0
 
                     if ii <= kk:
                         continue
 
-                    else:
-                        for jj in range(0, len(sensitivity_coefficients)):
-                            xi_i += 2 * sensitivity_coefficients[jj] * covariance_matrix[ii, jj]
+                    for jj in range(len(sensitivity_coefficients)):
+                        xi_i += (
+                            2
+                            * sensitivity_coefficients[jj]
+                            * covariance_matrix[ii, jj]
+                        )
 
-                        eta_i = positive_perturbed_inputs[ii] - negative_perturbed_inputs[ii]
-                        variance_error += (
-                            2*(xi_k * xi_i * original_inputs[kk] * original_inputs[ii] 
-                               * (negative_perturbed_outputs[kk] - positive_perturbed_outputs[kk])
-                               * (negative_perturbed_outputs[ii] - positive_perturbed_outputs[ii])
-                               * unperturbed_output_error**2) / 
-                            (eta_k * eta_i * unperturbed_output**4))            
+                    eta_i = (
+                        positive_perturbed_inputs[ii]
+                        - negative_perturbed_inputs[ii]
+                    )
 
+                    variance_error += (
+                        2
+                        * (
+                            xi_k
+                            * xi_i
+                            * original_inputs[kk]
+                            * original_inputs[ii]
+                            * (
+                                negative_perturbed_outputs[kk]
+                                - positive_perturbed_outputs[kk]
+                            )
+                            * (
+                                negative_perturbed_outputs[ii]
+                                - positive_perturbed_outputs[ii]
+                            )
+                            * unperturbed_output_error**2
+                        )
+                        / (
+                            eta_k
+                            * eta_i
+                            * unperturbed_output**4
+                        )
+                    )
+
+        # Central Differencing with Absolute Sensitivity Coefficients
         else:
 
-            for kk in range(0, len(sensitivity_coefficients)):
+            for kk in range(len(sensitivity_coefficients)):
 
                 xi_k = 0
 
-                for jj in range(0, len(sensitivity_coefficients)):
-                    xi_k += 2 * sensitivity_coefficients[jj] * covariance_matrix[kk, jj]
+                for jj in range(len(sensitivity_coefficients)):
+                    xi_k += (
+                        2
+                        * sensitivity_coefficients[jj]
+                        * covariance_matrix[kk, jj]
+                    )
 
-                eta_k = positive_perturbed_inputs[kk] - negative_perturbed_inputs[kk]
+                eta_k = (
+                    positive_perturbed_inputs[kk]
+                    - negative_perturbed_inputs[kk]
+                )
 
-                variance_error += xi_k**2 * coefficient_errors[kk]**2
+                variance_error += (
+                    xi_k**2 * coefficient_errors[kk]**2
+                )
 
+    # Compute the uncertainty of the variance
     variance_error = np.sqrt(variance_error)
 
     return variance_error
 
 def calculate_random_sampling_variance_mc_error(
-        perturbed_outputs,
-        mean_output,
-        perturbed_output_errors,
-        ):
+    perturbed_outputs,
+    mean_output,
+    perturbed_output_errors,
+):
     """
-    Calculates the Monte Carlo error of the variance from the 
+    Calculates the Monte Carlo error of the variance from the
     random sampling uncertainty propagation procedure.
 
     Parameters
     ----------
     perturbed_outputs : ndarray
-        Set of output parameters calculated using inputs perturbed using 
+        Set of output parameters calculated using inputs perturbed using
         randomly sampled perturbation coefficients.
 
     mean_output : float
-        Calculated error of the mean of the outputs given in 
+        Calculated error of the mean of the outputs given in
         perturbed_outputs.
 
     perturbed_output_errors : ndarray
-        Set of errors associated with the outputs within the perturbed_outputs
-        input.
+        Set of errors associated with the outputs within the
+        perturbed_outputs input.
 
     Returns
-    ----------
+    -------
     variance_error : float
-        Error of the variance calculated from the random sampling methodology.
+        Error of the variance calculated from the random sampling
+        methodology.
     """
-
+    # Set an initial value for a summation term
     sum_term = 0
 
-    for jj in range(0, len(perturbed_outputs)):
+    # Calculate the sum term
+    for jj in range(len(perturbed_outputs)):
+        sum_term += (
+            (perturbed_outputs[jj] - mean_output) ** 2
+            * perturbed_output_errors[jj] ** 2
+        )
 
-        sum_term += (perturbed_outputs[jj] - mean_output)**2 * perturbed_output_errors[jj]**2
-
-    variance_error = 2 / (len(perturbed_outputs) - 1) * np.sqrt(sum_term)
+    # Compute the uncertainty of the variance
+    variance_error = (
+        2
+        / (len(perturbed_outputs) - 1)
+        * np.sqrt(sum_term)
+    )
 
     return variance_error
 
 
 def calculate_random_sampling_uncertainty_finite_sampling_error(
-        propagated_uncertainty,
-        perturbed_outputs,
+    propagated_uncertainty,
+    perturbed_outputs,
 ):
-
     """
-    Calculates the finite sampling error of the uncertainty 
+    Calculates the finite sampling error of the uncertainty
     from the random sampling uncertainty propagation procedure.
 
     Parameters
     ----------
     perturbed_outputs : ndarray
-        Set of output parameters calculated using inputs perturbed using 
+        Set of output parameters calculated using inputs perturbed using
         randomly sampled perturbation coefficients.
 
-    propagated_uncertainty: float
-        Propagated uncertainty calculated using the random sampling methodology.
+    propagated_uncertainty : float
+        Propagated uncertainty calculated using the random sampling
+        methodology.
 
     Returns
-    ----------
+    -------
     uncertainty_error : float
-        Error of the uncertainty calculated from the random sampling methodology.
+        Error of the uncertainty calculated from the random sampling
+        methodology.
     """
+    uncertainty_error = (
+        propagated_uncertainty
+        / np.sqrt(2 * (len(perturbed_outputs) - 1))
+    )
 
-    uncertainty_error = propagated_uncertainty / np.sqrt(2 * (len(perturbed_outputs) - 1))
+    return uncertainty_error
 
-    return uncertainty_error 
 
 def calculate_uncertainty_error(
-        propagated_uncertainty,
-        variance_error
-        ):
+    propagated_uncertainty,
+    variance_error,
+):
     """
-    Calculate the error of the uncertainty from a given variance. 
-    This assumes that the uncertainty is given by the square root of the variance.
+    Calculate the error of the uncertainty from a given variance.
+    This assumes that the uncertainty is given by the square root of
+    the variance.
 
     Parameters
     ----------
     propagated_uncertainty : float
-        Final uncertainty calculated from either the direct perturbation or random 
-        sampling uncertainty propagation methodology.
+        Final uncertainty calculated from either the direct perturbation
+        or random sampling uncertainty propagation methodology.
 
     variance_error : float
-        Error of the variance computed from either the direct perturbation or random 
-        sampling uncertainty propagation methodology.
-    
-    Return
-    ----------
+        Error of the variance computed from either the direct
+        perturbation or random sampling uncertainty propagation
+        methodology.
+
+    Returns
+    -------
     uncertainty_error : float
-        Error of the uncertainty from the direct perturbation or random sampling
-        uncertainty propagation methodologies.
+        Error of the uncertainty from the direct perturbation or random
+        sampling uncertainty propagation methodologies.
     """
-
     # Calculate the error of the propagated final uncertainty
-
-    uncertainty_error = variance_error / (2 * propagated_uncertainty)
+    uncertainty_error = (
+        variance_error / (2 * propagated_uncertainty)
+    )
 
     return uncertainty_error
